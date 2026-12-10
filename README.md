@@ -1,56 +1,93 @@
-# Arcane Docker Deployment
+# Arcane Docker Compose Setup
 
-This repository contains the Docker Compose configuration and environment templates to deploy **Arcane**, a web-based manager designed to control and monitor containerized infrastructures.
+A ready-to-use Docker Compose setup for deploying [Arcane](https://github.com/getarcaneapp/arcane) backed by a PostgreSQL 17 database.
 
-Project-Link:  https://getarcane.app/
-        
+## Prerequisites
 
-## 🚀 Prerequisites
+* [Docker](https://docker.com)
+* [Docker Compose](https://docker.com) (v2+)
 
-Before deploying, ensure your system has the following installed:
-* **Docker** (Engine v20.10+ recommended)
-* **Docker Compose** (V2 plugin)
+## Quick Start
 
-The repository includes pre-configured tracking folders (`arcane/projects`, `arcane/builds`, and `arcane/backups`) containing `.gitkeep` files. When you clone this repository, these folders will automatically belong to your local user, preventing any Docker permission issues.
+1. **Clone this repository**
+   ```bash
+   git clone https://github.com/hubertnubert/docker_arcane.git
+   cd docker_arcane
+   ```
 
-## 🛠️ Setup & Deployment
+2. **Create host directories**
+   Create the required directories on your host and assign ownership to match the `PUID`/`PGID` (`1000:1000`) configured in `docker-compose.yml`:
+   ```bash
+   sudo mkdir -p /opt/arcane/{projects,builds,backups}
+   sudo chown -R 1000:1000 /opt/arcane
+   ```
 
-Follow these steps to get your instance up and running:
+3. **Create your `.env` file**
+   ```bash
+   cp .env.example .env
+   ```
 
-### 1. Clone and Configure Environment
-Clone this repository to your server, copy the environment template, and open it for editing:
-```bash
-cp .env.example .env
-nano .env
-```
+4. **Configure environment variables**
+   Generate secure keys for the encryption key and database password:
+   ```bash
+   openssl rand -hex 32
+   ```
+   Open `.env` and set your variables:
+   ```env
+   ARCANE_ENCRYPTION_KEY=<your-generated-encryption-key>
+   DB_NAME=arcane
+   DB_USER=arcane_user
+   DB_PASSWORD=<your-generated-password>
+   ```
+   > **Note:** Avoid special characters such as `@`, `:`, `/`, or `#` in `DB_PASSWORD` as they can break the PostgreSQL connection URI. Using `openssl rand -hex 32` ensures safe alphanumeric credentials.
 
-### 2. Generate an Encryption Key
-Arcane requires a secure 32-byte hex key to encrypt sensitive internal data. Generate one using `openssl` and paste it into the `ARCANE_ENCRYPTION_KEY` variable inside your `.env` file:
-```bash
-openssl rand -hex 32
-```
+5. **Start the stack**
+   ```bash
+   docker compose up -d
+   ```
 
-### 3. Update Database Secrets
-Change the default values for `DB_NAME`, `DB_USER`, and `DB_PASSWORD` inside the `.env` file to ensure your database layer is secure.
+6. **Access Arcane**
+   Open `http://localhost:3552` (or `http://<your-server-ip>:3552`) in your browser.
 
-### 4. Start the Application
-Launch the containers in detached (background) mode:
-```bash
-docker compose up -d
-```
+## Configuration Details
 
-## 🌐 Access & Monitoring
+| Service | Image | Purpose |
+| :--- | :--- | :--- |
+| `arcane` | `ghcr.io/getarcaneapp/manager:latest` | Arcane Docker management UI & engine (exposed on port `3552`) |
+| `postgres` | `postgres:17-alpine` | PostgreSQL 17 database instance |
 
-* **Web Interface:** Open your browser and navigate to `http://<your-server-ip>:3552` (or `http://localhost:3552` if running locally).
-* **Logs:** To view live logs from the Arcane manager and database, run:
+### Persistent Volumes & Bind Mounts
+* `arcane-data`: Named volume storing core application data (`/app/data`).
+* `postgres-data`: Named volume storing PostgreSQL database files (`/var/lib/postgresql/data`).
+* `/opt/arcane/projects`: Mapped 1:1 to `/opt/arcane/projects` so Docker resolves host bind mounts for managed stacks accurately.
+* `/opt/arcane/builds`: Mounted to `/builds` for build workspaces.
+* `/opt/arcane/backups`: Mounted to `/backups` for storing backups.
+
+## Management Commands
+
+* **View logs:**
   ```bash
   docker compose logs -f
   ```
-* **Status:** Check container health states using:
+* **Update to the latest version:**
   ```bash
-  docker compose ps
+  docker compose pull
+  docker compose up -d
+  ```
+* **Stop the stack:**
+  ```bash
+  docker compose down
   ```
 
-## 🛡️ Security Note
+## Security & Reverse Proxy Note
 
-The `.env` file contains highly sensitive production credentials and encryption keys. It is explicitly ignored via `.gitignore` and **must never** be committed to public version control systems.
+Because Arcane mounts `/var/run/docker.sock`, it effectively has root-level access to your Docker host. By default, Arcane binds to `0.0.0.0:3552`. If you run a reverse proxy (such as Traefik, Nginx, or Caddy) on the same host, restrict the port binding in `docker-compose.yml` to localhost and update `ARCANE_APP_URL` to your domain:
+
+```yaml
+ports:
+  - "127.0.0.1:3552:3552"
+```
+
+## License
+
+This configuration template is provided under the MIT License. Arcane itself is licensed under the [BSD 3-Clause License](https://github.com/getarcaneapp/arcane).

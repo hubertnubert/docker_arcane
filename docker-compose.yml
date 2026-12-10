@@ -14,12 +14,13 @@ services:
       - '3552:3552'
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-      - arcane-data:/app/data                             # App Folder
-      - ./arcane/projects:/app/data/projects              # Projects Folder
-      - ./arcane/builds:/app/data/builds                  # Build Workspace
-      - ./arcane/backups:/app/data/backups                # Backup Folder
+      - arcane-data:/app/data                               # App Folder
+      - /opt/arcane/projects:/opt/arcane/projects           # Projects Folder
+      - /opt/arcane/builds:/builds                          # Build Workspace
+      - /opt/arcane/backups:/backups                        # Backup Folder
     environment:
       ARCANE_APP_URL: "http://localhost:3552"
+      ARCANE_PROJECTS_DIRECTORY: "/opt/arcane/projects"
       PUID: 1000
       PGID: 1000
       ARCANE_LOG_LEVEL: "info"                                   #info, warn, error, debug
